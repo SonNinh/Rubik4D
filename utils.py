@@ -9,30 +9,16 @@ COLORS = [
     color.red, color.green, color.blue, color.yellow, color.cyan, color.magenta, color.orange, color.purple, color.white, color.black,
     color.red, color.green, color.blue, color.yellow
 ]
+PLANES = [
+    '+x+y', '+x-y', '-x+y', '-x-y',
+    '+y+z', '+y-z', '-y+z', '-y-z',
+    '+z+w', '+z-w', '-z+w', '-z-w',
+    '+w+x', '+w-x', '-w+x', '-w-x',
+    '+z+x', '+z-x', '-z+x', '-z-x',
+    '+y+w', '+y-w', '-y+w', '-y-w'
+]
 
-
-class Cube4D:
-    def __init__(self, loc:np.ndarray, ):
-        self.vertix = np.array((
-            [1, 1, 1, 1],
-            [1, -1, 1, 1],
-            [-1, -1, 1, 1],
-            [-1, 1, 1, 1],
-            [1, 1, -1, 1],
-            [1, -1, -1, 1],
-            [-1, -1, -1, 1],
-            [-1, 1, -1, 1],
-            
-            [1, 1, 1, -1],
-            [1, -1, 1, -1],
-            [-1, -1, 1, -1],
-            [-1, 1, 1, -1],
-            [1, 1, -1, -1],
-            [1, -1, -1, -1],
-            [-1, -1, -1, -1],
-            [-1, 1, -1, -1], 
-        )) * 0.4 + loc
-
+    
 
 def rotate4D(plane:str, 
              theta:float, 
@@ -56,8 +42,8 @@ def rotate4D(plane:str,
         rot = np.array((
             [1, 0, 0, 0],
             [0, 1, 0, 0],
-            [0, 0, np.cos(theta), np.sin(theta)],
-            [0, 0, -np.sin(theta), np.cos(theta)],
+            [0, 0, np.cos(theta), -np.sin(theta)],
+            [0, 0, np.sin(theta), np.cos(theta)],
         ))
     elif plane == "yz":
         rot = np.array((
@@ -76,9 +62,9 @@ def rotate4D(plane:str,
     elif plane == "zx":
         rot = np.array((
             [1, 0, 0, 0],
-            [0, np.cos(theta), 0, np.sin(theta)],
+            [0, np.cos(theta), 0, -np.sin(theta)],
             [0, 0, 1, 0],
-            [0, -np.sin(theta), 0, np.cos(theta)],
+            [0, np.sin(theta), 0, np.cos(theta)],
         ))
     else:
         assert False, "Ratation plane must be one of (zw, wx, xy, yz, yw, zx)"
@@ -114,7 +100,6 @@ class UnitCube4D():
         self.proj = proj
         self.vertice = self.init_vertices() * 0.4 + loc
 
-
         self.lines = np.array([
             [0, 1],
             [1, 2],
@@ -135,7 +120,6 @@ class UnitCube4D():
             [6, 14],
             [7, 15],
         ])
-
         self.vertices_3d = [
             [vertex(pos=vector(-1, -1, -1), color=COLORS[i], opacity=0.8),
              vertex(pos=vector(-1, -1, -1), color=COLORS[i], opacity=0.8),
@@ -149,25 +133,6 @@ class UnitCube4D():
             triangle(v0=self.vertices_3d[i][0], v1=self.vertices_3d[i][2], v2=self.vertices_3d[i][3], color=COLORS[i])]
             for i in range(24)
         ]
-        # self.faces = [
-        #     triangle(v0=self.vertices_3d[0], v1=self.vertices_3d[1], v2=self.vertices_3d[2]),
-        #     triangle(v0=self.vertices_3d[0], v1=self.vertices_3d[2], v2=self.vertices_3d[3]),
-
-        #     triangle(v0=self.vertices_3d[4], v1=self.vertices_3d[5], v2=self.vertices_3d[6]),
-        #     triangle(v0=self.vertices_3d[4], v1=self.vertices_3d[6], v2=self.vertices_3d[7]),
-
-        #     triangle(v0=self.vertices_3d[0], v1=self.vertices_3d[4], v2=self.vertices_3d[5]),
-        #     triangle(v0=self.vertices_3d[0], v1=self.vertices_3d[5], v2=self.vertices_3d[1]),
-            
-        #     triangle(v0=self.vertices_3d[1], v1=self.vertices_3d[5], v2=self.vertices_3d[6]),
-        #     triangle(v0=self.vertices_3d[1], v1=self.vertices_3d[6], v2=self.vertices_3d[2]),
-
-        #     triangle(v0=self.vertices_3d[2], v1=self.vertices_3d[6], v2=self.vertices_3d[7]),
-        #     triangle(v0=self.vertices_3d[2], v1=self.vertices_3d[7], v2=self.vertices_3d[3]),
-
-        #     triangle(v0=self.vertices_3d[3], v1=self.vertices_3d[7], v2=self.vertices_3d[4]),
-        #     triangle(v0=self.vertices_3d[3], v1=self.vertices_3d[4], v2=self.vertices_3d[0]),
-        # ]
 
     def init_vertices(self, ):
         vertice_1 = np.array((
@@ -236,20 +201,35 @@ class UnitCube4D():
             for i in range(4):
                 vertex3d[i].pos = vector(*point3d[i])
         
-
-
-
 class Rubik():
     def __init__(self, projection:Projection, size:int, space:int) -> None:
         self.size = size
         self.projection = projection
-        self.cube_pos = self.init_position(space)
+        self.cube_pos = self.init_cubes_position(space)
         self.list_cube = [
             UnitCube4D(pos, self.projection)
             for pos in self.cube_pos
         ]
+        print(f"There are {len(self.list_cube)} cubes in rubik {self.size}x{self.size}x{self.size}x{self.size}")
+        
+        self.origin = np.array((
+            [0, 0, 0, 0],
+            [1, 0, 0, 0],
+            [0, 1, 0, 0],
+            [0, 0, 1, 0],
+            [0, 0, 0, 1],
+            
+        ))
+        self.arrows = [
+            arrow(pos=vector(0,0,0), axis=vector(1,0,0), round=True, shaftwidth=0.05, color=color.red),
+            arrow(pos=vector(0,0,0), axis=vector(0,1,0), round=True, shaftwidth=0.05, color=color.blue),
+            arrow(pos=vector(0,0,0), axis=vector(0,0,1), round=True, shaftwidth=0.05, color=color.green),
+            arrow(pos=vector(0,0,0), axis=vector(0,0,0), round=True, shaftwidth=0.05, color=color.yellow),
+            
+        ]
+        self.update()        
 
-    def init_position(self, space):
+    def init_cubes_position(self, space):
         end = self.size / 2 - 0.5
         start = -end
         x = np.linspace(start, end, self.size)
@@ -269,6 +249,42 @@ class Rubik():
         return position
     
     def update(self, ):
+        origin_3d = self.projection.project(self.origin)
+        for i in range(4):
+            self.arrows[i].pos = vector(*origin_3d[0])
+            self.arrows[i].axis = vector(*origin_3d[i+1])
+            
         for cube in self.list_cube:
             cube.update()
 
+    def move(self, plane:str, value:int):
+        axis2idx = {'x':0, 'y':1, 'z':2, 'w':3}
+        sign2num = {'+':1, '-':-1}
+
+        mask = np.array([0, 0, 0, 0])
+        mask[axis2idx[plane[1]]] = sign2num[plane[0]]
+        mask[axis2idx[plane[3]]] = sign2num[plane[2]]
+        mask = mask.reshape(-1, 1)
+        masked_out = self.cube_pos.reshape(-1, 4) @ mask
+        cubes_idx = np.where(masked_out > 1.5)[0]
+        
+        speed = -180 if value < 0 else 180
+        angle_rotated = 0
+        start_t = time()
+        rot_plane = plane[1]+plane[3]
+        while abs(angle_rotated) < abs(value):
+            step = (time() - start_t) * speed
+            start_t = time()
+            step = step if abs(value - angle_rotated) > abs(step) else value - angle_rotated
+            
+            selected_pos = self.cube_pos[cubes_idx].reshape(-1, 4) # (N, 4)
+            self.cube_pos[cubes_idx] = np.expand_dims(
+                rotate4D(rot_plane, to_radian(step), selected_pos),
+                axis=1
+            )# (N, 1, 4)
+
+            for idx in cubes_idx:
+                self.list_cube[idx].rotate(rot_plane, to_radian(step))
+
+            angle_rotated += step
+        
