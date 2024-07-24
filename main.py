@@ -8,10 +8,11 @@ AXES = ['xy', 'yz', 'zw', 'wx', 'zx', 'yw']
 class MyApp:
     def __init__(self) -> None:
         canvas(width=1000, height=800, background=color.black)
-        eye_loc = np.array((0, 0, 0, 3)).reshape((-1, 4))
-        proj = Projection(eye_loc)
         space = 2.5
         size = 2
+        f = 0.8
+        eye_loc = np.array((0, 0, 0, ((size-1)*space + 1)/2 + f)).reshape((-1, 4))
+        proj = Projection(eye_loc, f)
         self.rubik = Rubik(proj, size, space)
         for axes in AXES:
             button(bind=self.rotate, text=axes, background=color.red, id=axes, value=90)

@@ -79,14 +79,15 @@ def to_degree(num: float):
 
 
 class Projection():
-    def __init__(self, eye_loc:np.ndarray) -> None:
+    def __init__(self, eye_loc:np.ndarray, f:float) -> None:
         self.eye_loc = eye_loc
         self.eye_rot = np.eye(4)
+        self.f = f
             
     def project(self, point4d:np.ndarray, method="perspective"):
         vertice = (self.eye_rot @ point4d.T).T + self.eye_loc
         if method == "perspective":
-            img_3d = vertice[:, :3] / (vertice[:, 3:])
+            img_3d = vertice[:, :3] / (vertice[:, 3:]) * self.f
         elif method == "parallel":
             img_3d = vertice[:, :3]
         else:
@@ -98,7 +99,7 @@ class Projection():
 class UnitCube4D(): 
     def __init__(self, loc:np.ndarray, proj:Projection):
         self.proj = proj
-        self.vertice = self.init_vertices() * 0.4 + loc
+        self.vertice = self.init_vertices() * 0.5 + loc
 
         self.lines = np.array([
             [0, 1],
@@ -133,7 +134,7 @@ class UnitCube4D():
             triangle(v0=self.vertices_3d[i][0], v1=self.vertices_3d[i][2], v2=self.vertices_3d[i][3], color=COLORS[i])]
             for i in range(24)
         ]
-
+ 
     def init_vertices(self, ):
         vertice_1 = np.array((
             [1, 1, 1, 1],
