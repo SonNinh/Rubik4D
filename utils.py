@@ -84,8 +84,34 @@ class Projection():
         self.eye_rot = np.eye(4)
         self.f = f
             
-    def project(self, point4d:np.ndarray, method="perspective"):
-        vertice = (self.eye_rot @ point4d.T).T + self.eye_loc
+    def project(self, point4d:np.ndarray, method="perspective", return_opacity=False):
+        print(np.mean(point4d, axis=0))
+        keep_core = np.mean(point4d, axis=0)[-1] > 0
+        print(keep_core)
+        opacities = None
+        vertice = (self.eye_rot @ point4d.T).T
+        if return_opacity:
+
+            sum_ = np.sum(vertice.reshape((8, -1, 4)), axis=1) # (8, 4)
+            opacities = np.zeros_like(sum_[:, 3])
+
+            center = np.sum(sum_, axis=0)
+            for i in range(3):
+                if center[i] < 0:
+                    idx = np.argmin(sum_[:, i])
+                else:
+                    idx = np.argmax(sum_[:, i])
+                opacities[idx] = 1
+
+            if keep_core:
+                sum_w = sum_[:, 3]
+                min_w_idx = np.argmax(sum_w)
+                print(min_w_idx)
+                opacities[min_w_idx] = 1
+
+            opacities = np.repeat(opacities, vertice.shape[0]//len(opacities)//4)
+
+        vertice = vertice + self.eye_loc
         if method == "perspective":
             img_3d = vertice[:, :3] / (vertice[:, 3:]) * self.f
         elif method == "parallel":
@@ -93,13 +119,14 @@ class Projection():
         else:
             assert False, "Project method must be one of (perspective, parallel)"
 
-        return img_3d
+        return img_3d, opacities
     
     
 class UnitCube4D(): 
     def __init__(self, loc:np.ndarray, proj:Projection):
+        # self.is_core = loc[0, -1] > 0 # if w > 0
         self.proj = proj
-        self.vertice = self.init_vertices() * 0.5 + loc
+        self.vertice = self.init_vertices() + loc
 
         self.lines = np.array([
             [0, 1],
@@ -122,85 +149,67 @@ class UnitCube4D():
             [7, 15],
         ])
         self.vertices_3d = [
-            [vertex(pos=vector(-1, -1, -1), color=COLORS[i], opacity=0.8),
-             vertex(pos=vector(-1, -1, -1), color=COLORS[i], opacity=0.8),
-             vertex(pos=vector(-1, -1, -1), color=COLORS[i], opacity=0.8),
-             vertex(pos=vector(-1, -1, -1), color=COLORS[i], opacity=0.8)]
-            for i in range(24)
-        ]
-        self.update()
+            [
+                vertex(pos=vector(-1, -1, -1), color=COLORS[i//6], opacity=0.8)
+                for j in range(4)
+            ]    
+            for i in range(self.vertice.shape[0]//4)
+        ] # (48, 4)
+        self.update(update_opacity=True)
         self.faces = [
-            [triangle(v0=self.vertices_3d[i][0], v1=self.vertices_3d[i][1], v2=self.vertices_3d[i][2], color=COLORS[i]),
-            triangle(v0=self.vertices_3d[i][0], v1=self.vertices_3d[i][2], v2=self.vertices_3d[i][3], color=COLORS[i])]
-            for i in range(24)
+            [triangle(v0=vertice3d[0], v1=vertice3d[1], v2=vertice3d[2]),
+            triangle(v0=vertice3d[0], v1=vertice3d[2], v2=vertice3d[3])]
+            for vertice3d in self.vertices_3d
         ]
  
     def init_vertices(self, ):
-        vertice_1 = np.array((
-            [1, 1, 1, 1],
-            [1, -1, 1, 1],
-            [-1, -1, 1, 1],
-            [-1, 1, 1, 1],
+        dilate = 0.2
+        vertice_3 = np.array((
+            [1, 1, 1],
+            [1, -1, 1],
+            [-1, -1, 1],
+            [-1, 1, 1],
 
-            [1, 1, -1, 1],
-            [1, -1, -1, 1],
-            [-1, -1, -1, 1],
-            [-1, 1, -1, 1],
-            
-            [1, 1, 1, -1],
-            [1, -1, 1, -1],
-            [-1, -1, 1, -1],
-            [-1, 1, 1, -1],
-
-            [1, 1, -1, -1],
-            [1, -1, -1, -1],
-            [-1, -1, -1, -1],
-            [-1, 1, -1, -1],
+            [1, 1, -1],
+            [1, -1, -1],
+            [-1, -1, -1],
+            [-1, 1, -1],
         ))
-        vertice_2 = np.array((
-            [1, 1, 1, 1],
-            [1, 1, -1, 1],
-            [-1, 1, -1, 1],
-            [-1, 1, 1, 1],
-
-            [1, 1, 1, -1],
-            [1, 1, -1, -1],
-            [-1, 1, -1, -1],
-            [-1, 1, 1, -1],
-            
-            [1, -1, 1, 1],
-            [1, -1, -1, 1],
-            [-1, -1, -1, 1],
-            [-1, -1, 1, 1],
-
-            [1, -1, 1, -1],
-            [1, -1, -1, -1],
-            [-1, -1, -1, -1],
-            [-1, -1, 1, -1]
-        ))
-
-        vertice = np.concat([
-            np.roll(vertice_1, 0, axis=1),
-            np.roll(vertice_1, 1, axis=1),
-            np.roll(vertice_1, 2, axis=1),
-            np.roll(vertice_1, 3, axis=1),
-            np.roll(vertice_2, 0, axis=1),
-            np.roll(vertice_2, 1, axis=1),
-            
-        ])
+        cube_3d = np.concat([
+            np.roll(vertice_3, i, axis=1)
+            for i in range(3)
+        ]) * dilate
         
-        return vertice
+        double_cube_3d = np.concat([
+            np.concat([
+                cube_3d, 
+                np.ones((len(cube_3d), 1), cube_3d.dtype)
+            ], axis=1),
+            np.concat([
+                cube_3d, 
+                -np.ones((len(cube_3d), 1), cube_3d.dtype)
+            ], axis=1)
+        ], axis=0)
+        cube_4d = np.concat([
+           np.roll(double_cube_3d, i, axis=1)
+           for i in range(4)
+        ]) # (192, 4)
+        
+        return cube_4d * 0.5
 
     def rotate(self, plane: str, theta: float):
         self.vertice = rotate4D(plane, theta, self.vertice)
-        self.update()
+        self.update(update_opacity=False)
 
-    def update(self, ):
-        points_3d_proj = self.proj.project(self.vertice)
+    def update(self, update_opacity=False):
+        
+        points_3d_proj, opacities = self.proj.project(self.vertice, return_opacity=True)
         points_3d_proj = points_3d_proj.reshape((-1, 4, 3))
-        for vertex3d, point3d in zip(self.vertices_3d, points_3d_proj):
+        for vertex3d, point3d, opacity in zip(self.vertices_3d, points_3d_proj, opacities):
             for i in range(4):
                 vertex3d[i].pos = vector(*point3d[i])
+                # if update_opacity:
+                vertex3d[i].opacity = opacity
         
 class Rubik():
     def __init__(self, projection:Projection, size:int, space:int) -> None:
@@ -221,13 +230,13 @@ class Rubik():
             [0, 0, 0, 1],
             
         ))
-        self.arrows = [
-            arrow(pos=vector(0,0,0), axis=vector(1,0,0), round=True, shaftwidth=0.05, color=color.red),
-            arrow(pos=vector(0,0,0), axis=vector(0,1,0), round=True, shaftwidth=0.05, color=color.blue),
-            arrow(pos=vector(0,0,0), axis=vector(0,0,1), round=True, shaftwidth=0.05, color=color.green),
-            arrow(pos=vector(0,0,0), axis=vector(0,0,0), round=True, shaftwidth=0.05, color=color.yellow),
+        # self.arrows = [
+        #     arrow(pos=vector(0,0,0), axis=vector(1,0,0), round=True, shaftwidth=0.05, color=color.red),
+        #     arrow(pos=vector(0,0,0), axis=vector(0,1,0), round=True, shaftwidth=0.05, color=color.blue),
+        #     arrow(pos=vector(0,0,0), axis=vector(0,0,1), round=True, shaftwidth=0.05, color=color.green),
+        #     arrow(pos=vector(0,0,0), axis=vector(0,0,0), round=True, shaftwidth=0.05, color=color.yellow),
             
-        ]
+        # ]
         self.update()        
 
     def init_cubes_position(self, space):
@@ -250,10 +259,10 @@ class Rubik():
         return position
     
     def update(self, ):
-        origin_3d = self.projection.project(self.origin)
-        for i in range(4):
-            self.arrows[i].pos = vector(*origin_3d[0])
-            self.arrows[i].axis = vector(*origin_3d[i+1])
+        # origin_3d, _ = self.projection.project(self.origin)
+        # for i in range(4):
+        #     self.arrows[i].pos = vector(*origin_3d[0])
+        #     self.arrows[i].axis = vector(*origin_3d[i+1])
             
         for cube in self.list_cube:
             cube.update()
@@ -267,8 +276,9 @@ class Rubik():
         mask[axis2idx[plane[3]]] = sign2num[plane[2]]
         mask = mask.reshape(-1, 1)
         masked_out = self.cube_pos.reshape(-1, 4) @ mask
-        cubes_idx = np.where(masked_out > 1.5)[0]
-        
+        max_value = np.max(masked_out) * 0.9
+        cubes_idx = np.where(masked_out >= max_value)[0]
+        print(cubes_idx)
         speed = -180 if value < 0 else 180
         angle_rotated = 0
         start_t = time()
@@ -277,15 +287,17 @@ class Rubik():
             step = (time() - start_t) * speed
             start_t = time()
             step = step if abs(value - angle_rotated) > abs(step) else value - angle_rotated
-            
-            selected_pos = self.cube_pos[cubes_idx].reshape(-1, 4) # (N, 4)
-            self.cube_pos[cubes_idx] = np.expand_dims(
-                rotate4D(rot_plane, to_radian(step), selected_pos),
-                axis=1
-            )# (N, 1, 4)
 
             for idx in cubes_idx:
                 self.list_cube[idx].rotate(rot_plane, to_radian(step))
+                # self.list_cube[idx].is_core = self.cube_pos[idx][0, -1] >= 0
 
             angle_rotated += step
         
+        selected_pos = self.cube_pos[cubes_idx].reshape(-1, 4) # (N, 4)
+        self.cube_pos[cubes_idx] = np.expand_dims(
+            rotate4D(rot_plane, to_radian(step), selected_pos),
+            axis=1
+        )# (N, 1, 4)
+        # for idx in cubes_idx:
+        #     self.list_cube[idx].is_core = self.cube_pos[idx][0, -1] >= 0

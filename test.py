@@ -1,4 +1,9 @@
-import numpy as np
+from vpython import *
 
-a = np.array((1,2,3,4,5))
+def process():
+    print(scene.mouse.pick)
 
+scene.bind('click keydown', process)
+box()
+while True:
+    rate(10)

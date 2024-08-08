@@ -1,16 +1,18 @@
 import numpy as np
 
-from vpython import vector, canvas, color, rate, slider, button, arrow
+from vpython import vector, canvas, color, rate, slider, button, arrow, scene, box
 from time import time
 from utils import Projection, Rubik, rotate4D, to_degree, to_radian, PLANES
 
 AXES = ['xy', 'yz', 'zw', 'wx', 'zx', 'yw']
+
 class MyApp:
     def __init__(self) -> None:
+        scene.bind('click keydown', process)
         canvas(width=1000, height=800, background=color.black)
-        space = 2.5
+        space = 0.3
         size = 2
-        f = 0.8
+        f = 1
         eye_loc = np.array((0, 0, 0, ((size-1)*space + 1)/2 + f)).reshape((-1, 4))
         proj = Projection(eye_loc, f)
         self.rubik = Rubik(proj, size, space)
@@ -28,6 +30,10 @@ class MyApp:
         
         for plane in PLANES:
             button(bind=self.move, text=plane, background=color.red, id=plane, value=90)
+
+        pass
+
+        
 
     def move(self, evt):
         self.rubik.move(evt.id, evt.value)
@@ -53,8 +59,13 @@ class MyApp:
         while True:
             rate(10)
 
+def process(ev):
+    print(ev.event, scene.mouse.pick)
+     
+if __name__ == "__main__":
 
-if __name__ == "__main__":#
 
-    app = MyApp()    
+    app = MyApp()
+
     app.run()
+  
